@@ -6,10 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="ABC 筆順">
-<title>ABC 筆順練習</title>
+<meta name="apple-mobile-web-app-title" content="筆順練習">
+<title>ABC・ㄅㄆㄇ 筆順練習</title>
 <style>
-/* Layout: one-screen app. Top bar with letter picker + settings, big SVG tracing stage, status pill at bottom. */
+/* Layout: one-screen app. Row 1 = what to practise (ABC / ㄅㄆㄇ), letter picker, actions. Row 2 = settings.
+   Then the big SVG tracing stage with the status pill at the bottom. */
 :root{
   --bg:#fffbf2;          /* warm paper */
   --panel:#ffffff;
@@ -44,7 +45,8 @@ body{
 }
 #app{height:100%;display:flex;flex-direction:column;
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-.bar{display:flex;align-items:center;gap:10px;padding:8px 16px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 16px 5px;flex-wrap:wrap}
+.bar.sub{padding:5px 16px 10px;border-bottom:1px solid var(--line)}
 .bar .grow{flex:1}
 .btn{font:inherit;font-weight:800;font-size:17px;color:var(--fg);background:var(--panel);border:2px solid var(--line);
   border-radius:14px;padding:10px 14px;min-height:46px;min-width:46px;cursor:pointer;box-shadow:var(--shadow)}
@@ -55,6 +57,9 @@ body{
 .seg button{font:inherit;font-weight:800;font-size:16px;color:var(--muted);background:transparent;border:0;padding:10px 14px;min-height:46px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
 .seg button:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.seg.script button{font-size:20px;font-weight:900;padding:10px 18px;letter-spacing:1px}
+.bar.sub .btn,.bar.sub .seg button{font-size:15px;min-height:40px;min-width:40px;padding:6px 12px}
+.bar.sub .btn,.bar.sub .seg{box-shadow:none}
 #letterName{font-size:34px;font-weight:900;letter-spacing:2px;min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
 #strokeDots{display:flex;gap:6px;align-items:center}
 #strokeDots i{width:12px;height:12px;border-radius:50%;background:var(--guide);display:block}
@@ -63,6 +68,10 @@ body{
 #svg{width:100%;height:100%;display:block;overflow:visible}
 .rule{stroke:var(--rule);stroke-width:.5;fill:none}
 .rule.mid{stroke-dasharray:2 2}
+#rulesZh{display:none}
+:root[data-script="zh"] #rules{display:none}
+:root[data-script="zh"] #rulesZh{display:inline}
+:root[data-script="zh"] #modeSeg{display:none}
 .guide{fill:none;stroke:var(--guide);stroke-width:11;stroke-linecap:round;stroke-linejoin:round}
 .done,.cur{fill:none;stroke-width:11;stroke-linecap:round;stroke-linejoin:round}
 .trail{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
@@ -82,6 +91,10 @@ body{
 .grid button:active{transform:scale(.95)}
 .grid button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .grid button[aria-pressed="true"] small{color:rgba(255,255,255,.85)}
+/* 注音表: the familiar groups (ㄅㄆㄇㄈ / ㄉㄊㄋㄌ / ...), two groups side by side per row */
+.grid.zh{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(4,minmax(0,1fr))}
+.grid.zh button{grid-row:var(--r);grid-column:var(--c);min-height:58px}
+@media (max-width:560px){.grid.zh{grid-template-columns:repeat(4,1fr)}.grid.zh button{grid-row:auto;grid-column:auto}.grid.zh button.first{grid-column-start:1}}
 .sheet .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .sheet .tools .grow{flex:1}
 .sheet .hint{color:var(--muted);font-size:15px;margin:0 0 12px}
@@ -94,17 +107,27 @@ body{
 @keyframes shake{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 8px))}75%{transform:translateX(calc(-50% + 8px))}}
 #status.shake{animation:shake .3s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media (max-width:700px){#letterName{font-size:26px;min-width:64px}.btn,.seg button{font-size:14px;padding:8px 10px}}
+@media (max-width:700px){#letterName{font-size:26px;min-width:64px}.btn,.seg button{font-size:14px;padding:8px 10px}
+  .seg.script button{font-size:16px;padding:8px 12px}.bar.sub .btn,.bar.sub .seg button{font-size:13px;padding:6px 9px}}
 </style>
 </head>
 <body>
 <div id="app">
   <div class="bar">
-    <button class="btn" id="prevBtn" aria-label="上一個字母">◀</button>
+    <div class="seg script" id="scriptSeg" role="group" aria-label="練習內容">
+      <button data-v="abc" aria-pressed="true">ABC</button>
+      <button data-v="zh" aria-pressed="false">ㄅㄆㄇ</button>
+    </div>
+    <button class="btn" id="prevBtn" aria-label="上一個">◀</button>
     <div id="letterName">A</div>
-    <button class="btn" id="nextBtn" aria-label="下一個字母">▶</button>
+    <button class="btn" id="nextBtn" aria-label="下一個">▶</button>
     <div id="strokeDots" aria-label="筆畫進度"></div>
     <div class="grow"></div>
+    <button class="btn" id="demoBtn">看示範</button>
+    <button class="btn" id="gridBtn">字母表</button>
+    <button class="btn primary" id="againBtn">重來</button>
+  </div>
+  <div class="bar sub">
     <div class="seg" id="modeSeg" role="group" aria-label="大小寫">
       <button data-v="upper" aria-pressed="true">大寫</button>
       <button data-v="lower" aria-pressed="false">小寫</button>
@@ -115,11 +138,9 @@ body{
       <button data-v="1" aria-pressed="true">中</button>
       <button data-v="2" aria-pressed="false">快</button>
     </div>
+    <div class="grow"></div>
     <button class="btn" id="shuffleBtn" aria-pressed="false" title="隨機順序">🔀</button>
     <button class="btn" id="soundBtn" aria-pressed="true" title="聲音">🔊</button>
-    <button class="btn" id="demoBtn">看示範</button>
-    <button class="btn" id="gridBtn">字母表</button>
-    <button class="btn primary" id="againBtn">重來</button>
   </div>
   <div id="stage">
     <svg id="svg" viewBox="0 0 100 112" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -127,6 +148,11 @@ body{
         <line class="rule" x1="4" y1="10" x2="96" y2="10"/>
         <line class="rule mid" x1="4" y1="44" x2="96" y2="44"/>
         <line class="rule" x1="4" y1="82" x2="96" y2="82"/>
+      </g>
+      <g id="rulesZh">
+        <rect class="rule" x="5" y="1" width="90" height="90" rx="3"/>
+        <line class="rule mid" x1="50" y1="1" x2="50" y2="91"/>
+        <line class="rule mid" x1="5" y1="46" x2="95" y2="46"/>
       </g>
       <g id="gGuide"></g>
       <g id="gDone"></g>
@@ -150,7 +176,7 @@ body{
   </div>
   <div id="gridOverlay" class="overlay" hidden>
     <div class="sheet">
-      <h2>要練哪些字母？</h2>
+      <h2 id="gridTitle">要練哪些字母？</h2>
       <p class="hint" id="gridHint">點一下勾選，可以選好幾個；都不選就是全部 26 個。</p>
       <div class="grid" id="grid"></div>
       <div class="tools">
@@ -224,6 +250,49 @@ x:['M32 44 L68 82','M68 44 L32 82'],
 y:['M32 44 L50 82','M68 44 L48 90 Q44 102 32 98'],
 z:['M32 44 L68 44 L32 82 L68 82']
 };
+// ---------- ㄅㄆㄇ stroke data (same viewBox; drawn inside the 田字格 x 5-95, y 1-91, centre 50,46) ----------
+// Stroke order and stroke counts follow the MOE 國語注音符號手冊. Order of symbols is the usual classroom order.
+const ZH_CHARS='ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄧㄨㄩㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ';
+const ZH_GROUPS=['ㄅㄆㄇㄈ','ㄉㄊㄋㄌ','ㄍㄎㄏ','ㄐㄑㄒ','ㄓㄔㄕㄖ','ㄗㄘㄙ','ㄧㄨㄩ','ㄚㄛㄜㄝ','ㄞㄟㄠㄡ','ㄢㄣㄤㄥ','ㄦ'];   // rows of the 注音表
+const ZH = {
+'ㄅ':['M42 12 L26 38 L74 38 C75 58 70 72 60 80 L50 73'],
+'ㄆ':['M44 12 L30 32 L70 32 Q56 62 22 80','M36 46 L78 80'],
+'ㄇ':['M26 18 L26 80','M26 18 L74 18 L74 80'],
+'ㄈ':['M26 18 L76 18','M26 18 L26 76 L76 76'],
+'ㄉ':['M38 14 L28 30 L74 30 C75 54 70 70 60 80 L50 73','M52 32 Q46 60 24 78'],
+'ㄊ':['M22 30 L78 30','M54 10 L30 72 L70 68','M62 52 L78 80'],
+'ㄋ':['M30 16 L70 16 L44 42 L72 42 C74 60 70 72 62 82 L52 75'],
+'ㄌ':['M36 20 L28 34 L74 34 C75 56 70 70 62 80 L52 73','M52 10 Q50 54 22 80'],
+'ㄍ':['M40 14 L20 44 L42 80','M76 14 L56 44 L78 80'],
+'ㄎ':['M22 18 L78 18','M46 18 L34 44 L72 44 C74 60 70 72 62 82 L52 75'],
+'ㄏ':['M30 18 L78 18','M30 18 L30 50 Q30 68 20 80'],
+'ㄐ':['M30 16 L30 58 L70 52','M70 12 L70 82'],
+'ㄑ':['M62 12 L30 46 L66 80'],
+'ㄒ':['M20 18 L80 18','M50 18 L50 82'],
+'ㄓ':['M26 24 L26 52 L74 52','M74 24 L74 52','M50 10 L50 80','M18 80 L82 80'],
+'ㄔ':['M62 10 L38 30','M70 30 L24 62','M52 44 L52 82'],
+'ㄕ':['M28 16 L72 16 L72 40','M28 40 L72 40','M28 16 L28 50 Q28 68 18 82'],
+'ㄖ':['M28 16 L28 78','M28 16 L72 16 L72 78','M44 36 L56 54','M28 78 L72 78'],
+'ㄗ':['M24 18 L76 18 Q76 40 66 48 L56 44','M40 18 L40 82'],
+'ㄘ':['M22 34 L78 30','M52 10 L40 52 L72 52 Q72 70 52 82'],
+'ㄙ':['M54 12 L22 74 L72 70','M64 52 L80 80'],
+'ㄧ':['M18 46 L82 46'],
+'ㄨ':['M68 12 Q52 56 20 82','M30 34 L80 82'],
+'ㄩ':['M26 14 L26 76 L74 76','M74 14 L74 78'],
+'ㄚ':['M26 14 L50 44','M74 14 L50 44','M50 44 L50 82'],
+'ㄛ':['M22 20 L78 20','M50 20 L50 44 C30 44 26 78 50 78 C60 78 68 74 72 68'],
+'ㄜ':['M22 30 L78 30','M50 10 L50 50 C30 50 28 80 50 80 C60 80 68 77 72 72'],
+'ㄝ':['M18 36 L82 36','M62 14 L62 56','M36 16 L36 76 L80 76'],
+'ㄞ':['M24 16 L78 16','M36 22 L34 46 L74 46 Q74 68 58 82','M54 16 Q50 56 22 82'],
+'ㄟ':['M24 20 L48 16 Q56 56 80 80'],
+'ㄠ':['M58 10 L34 36 L54 46','M70 28 L22 74 L74 70','M64 54 L80 82'],
+'ㄡ':['M26 18 L72 18 Q60 58 22 82','M32 38 L80 82'],
+'ㄢ':['M30 14 L68 14 L52 32','M40 34 L28 54 L76 54 Q76 70 56 84'],
+'ㄣ':['M34 12 L28 44 L74 44 Q74 66 50 82'],
+'ㄤ':['M20 34 L72 34','M50 10 Q48 56 22 82','M62 34 L62 76 L84 76'],
+'ㄥ':['M58 12 L22 76 L78 72'],
+'ㄦ':['M38 14 Q38 60 20 82','M62 14 L62 74 L84 74']
+};
 const COLORS=['#ef4444','#f59e0b','#22c55e','#3b82f6','#a855f7'];
 const DARK=['#b91c1c','#b45309','#15803d','#1d4ed8','#7e22ce'];
 const SPEEDS=[26,40,58];     // fill speed, units/sec
@@ -241,13 +310,22 @@ const meas=document.createElementNS(NS,'path'); meas.setAttribute('visibility','
 function mk(tag,attrs){const el=document.createElementNS(NS,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);return el;}
 
 // ---------- Settings ----------
-let settings={mode:'upper',speed:1,sound:true,shuffle:false,sel:[]};
+// Two scripts share one tracing engine: 'abc' (26 letters, upper/lower) and 'zh' (37 注音符號). Each keeps its own chosen set.
+const SCRIPTS={abc:{n:26,selKey:'sel',noun:'字母',table:'字母表'},zh:{n:37,selKey:'selZh',noun:'注音',table:'注音表'}};
+let settings={script:'abc',mode:'upper',speed:1,sound:true,shuffle:false,sel:[],selZh:[]};
 try{Object.assign(settings,JSON.parse(localStorage.getItem('abc-trace')||'{}'));}catch(e){}
-if(!Array.isArray(settings.sel))settings.sel=[];settings.sel=settings.sel.filter(n=>Number.isInteger(n)&&n>=0&&n<26);
+if(!SCRIPTS[settings.script])settings.script='abc';
+for(const k in SCRIPTS){const key=SCRIPTS[k].selKey,n=SCRIPTS[k].n;
+  settings[key]=Array.isArray(settings[key])?settings[key].filter(i=>Number.isInteger(i)&&i>=0&&i<n):[];}
 function save(){try{localStorage.setItem('abc-trace',JSON.stringify(settings));}catch(e){}}
+const isZh=()=>settings.script==='zh';
+const SC=()=>SCRIPTS[settings.script];
+const sel=()=>settings[SC().selKey];
+function label(i){return isZh()?ZH_CHARS[i]:String.fromCharCode(65+i);}
 
 // ---------- State ----------
 let idx=0, lower=false, strokes=[], si=0, cur=null;
+const idxBy={abc:0,zh:0};   // where each script left off, so switching back resumes there
 let p=0, f=0, engaged=false, down=false, lastPt=null, demo=false, letterDone=false, demoWait=0;
 let trailEl=null, trailPts='', lastStatusKey='';
 
@@ -267,15 +345,17 @@ function nearest(S,pt,lo,hi){
 }
 function toSvg(cx,cy){const m=svg.getScreenCTM();const q=svg.createSVGPoint();q.x=cx;q.y=cy;return q.matrixTransform(m.inverse());}
 
-function letterChar(){const c=String.fromCharCode(65+idx);return lower?c.toLowerCase():c;}
+function letterChar(){if(isZh())return ZH_CHARS[idx];const c=String.fromCharCode(65+idx);return lower?c.toLowerCase():c;}
 
 function loadLetter(){
-  const ch=letterChar(); const data=lower?LOW[ch]:UP[ch];
+  const ch=letterChar(); const data=isZh()?ZH[ch]:(lower?LOW[ch]:UP[ch]);
+  idxBy[settings.script]=idx;
   strokes=data.map((d,i)=>Object.assign({d,color:COLORS[i%5],dark:DARK[i%5]},sample(d)));
   gGuide.innerHTML='';gDone.innerHTML='';gTrail.innerHTML='';
   strokes.forEach(S=>gGuide.appendChild(mk('path',{d:S.d,class:'guide'})));
-  $('letterName').textContent=String.fromCharCode(65+idx)+' '+String.fromCharCode(97+idx);
+  $('letterName').textContent=isZh()?ch:String.fromCharCode(65+idx)+' '+String.fromCharCode(97+idx);
   const dots=$('strokeDots');dots.innerHTML='';strokes.forEach(()=>dots.appendChild(document.createElement('i')));
+  clearTimeout(finishLetter.t);
   letterDone=false; demo=false; hand.style.display='none'; $('celebrate').hidden=true;
   setStroke(0);
   speak(ch);
@@ -367,16 +447,16 @@ function finishLetter(){
   clearTimeout(finishLetter.t);
   finishLetter.t=setTimeout(()=>{leadG.style.display='';if(wasDemo){demo=false;hand.style.display='none';resetLetter();}else{nextLetter();}},wasDemo?1200:1900);
 }
-function resetLetter(){gDone.innerHTML='';gTrail.innerHTML='';letterDone=false;$('celebrate').hidden=true;leadG.style.display='';demo=false;hand.style.display='none';setStroke(0);}
+function resetLetter(){clearTimeout(finishLetter.t);gDone.innerHTML='';gTrail.innerHTML='';letterDone=false;$('celebrate').hidden=true;leadG.style.display='';demo=false;hand.style.display='none';setStroke(0);}
 function nextLetter(dir){
   dir=dir||1;
-  if(settings.mode==='both'){
+  if(!isZh()&&settings.mode==='both'){
     if(dir>0){if(!lower){lower=true;}else{lower=false;idx=pick(dir);}}
     else{if(lower){lower=false;}else{lower=true;idx=pick(dir);}}
-  }else{lower=settings.mode==='lower';idx=pick(dir);}
+  }else{lower=!isZh()&&settings.mode==='lower';idx=pick(dir);}
   loadLetter();
 }
-function pool(){return settings.sel.length?settings.sel.slice().sort((a,b)=>a-b):Array.from({length:26},(_,i)=>i);}
+function pool(){const S=sel();return S.length?S.slice().sort((a,b)=>a-b):Array.from({length:SC().n},(_,i)=>i);}
 function pick(dir){
   const P=pool();
   if(P.length===1)return P[0];
@@ -436,7 +516,7 @@ const sfx={ding(){tone(880,.15);tone(1320,.22,'sine',.18,.12);},boop(){tone(200,
   fanfare(){[523,659,784,1047].forEach((fq,i)=>tone(fq,.22,'sine',.2,i*.13));tone(1568,.5,'sine',.2,.55);}};
 function speak(ch){
   if(!settings.sound||!('speechSynthesis' in window))return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(ch.toUpperCase());u.lang='en-US';u.rate=.8;u.pitch=1.1;speechSynthesis.speak(u);}catch(e){}
+  try{speechSynthesis.cancel();const zh=isZh();const u=new SpeechSynthesisUtterance(zh?ch:ch.toUpperCase());u.lang=zh?'zh-TW':'en-US';u.rate=.8;u.pitch=1.1;speechSynthesis.speak(u);}catch(e){}
 }
 
 // ---------- Controls ----------
@@ -456,29 +536,43 @@ function toggleBtn(id,key,on,off){const b=$(id);const r=()=>{b.setAttribute('ari
   b.onclick=()=>{settings[key]=!settings[key];save();r();if(key==='sound'&&settings[key])ensureAudio();};}
 toggleBtn('shuffleBtn','shuffle','🔀','➡️');
 toggleBtn('soundBtn','sound','🔊','🔇');
-const grid=$('grid'), gridBtns=[];
-for(let i=0;i<26;i++){const b=document.createElement('button');b.innerHTML=String.fromCharCode(65+i)+' <small>'+String.fromCharCode(97+i)+'</small>';
-  b.onclick=()=>{const k=settings.sel.indexOf(i);if(k<0)settings.sel.push(i);else settings.sel.splice(k,1);save();renderSel();};grid.appendChild(b);gridBtns.push(b);}
-function renderSel(){
-  gridBtns.forEach((b,i)=>b.setAttribute('aria-pressed',String(settings.sel.includes(i))));
-  const n=settings.sel.length;
-  $('gridHint').textContent=n?('已選 '+n+' 個：'+settings.sel.slice().sort((a,b)=>a-b).map(i=>String.fromCharCode(65+i)).join(' ')):'點一下勾選，可以選好幾個；都不選就是全部 26 個。';
-  $('gridBtn').textContent=n?('字母表 ('+n+')'):'字母表';
+const grid=$('grid'); let gridBtns=[];
+function buildGrid(){
+  grid.innerHTML='';gridBtns=[];grid.classList.toggle('zh',isZh());
+  for(let i=0;i<SC().n;i++){const b=document.createElement('button');
+    b.innerHTML=isZh()?ZH_CHARS[i]:String.fromCharCode(65+i)+' <small>'+String.fromCharCode(97+i)+'</small>';
+    if(isZh()){const g=ZH_GROUPS.findIndex(G=>G.includes(ZH_CHARS[i])),k=ZH_GROUPS[g].indexOf(ZH_CHARS[i]);
+      b.style.setProperty('--r',(g>>1)+1);b.style.setProperty('--c',(g&1)*5+k+1);if(k===0)b.className='first';}
+    b.onclick=()=>{const S=sel(),k=S.indexOf(i);if(k<0)S.push(i);else S.splice(k,1);save();renderSel();};grid.appendChild(b);gridBtns.push(b);}
+  $('gridTitle').textContent='要練哪些'+SC().noun+'？';
 }
-$('selAll').onclick=()=>{settings.sel=Array.from({length:26},(_,i)=>i);save();renderSel();};
-$('selNone').onclick=()=>{settings.sel=[];save();renderSel();};
+function renderSel(){
+  const S=sel(), n=S.length;
+  gridBtns.forEach((b,i)=>b.setAttribute('aria-pressed',String(S.includes(i))));
+  $('gridHint').textContent=n?('已選 '+n+' 個：'+S.slice().sort((a,b)=>a-b).map(label).join(' ')):'點一下勾選，可以選好幾個；都不選就是全部 '+SC().n+' 個。';
+  $('gridBtn').textContent=n?(SC().table+' ('+n+')'):SC().table;
+}
+$('selAll').onclick=()=>{settings[SC().selKey]=Array.from({length:SC().n},(_,i)=>i);save();renderSel();};
+$('selNone').onclick=()=>{settings[SC().selKey]=[];save();renderSel();};
 function closeGrid(){
   $('gridOverlay').hidden=true;
   const P=pool();
-  if(!P.includes(idx)){idx=P[0];lower=settings.mode==='lower';loadLetter();}   // current letter was dropped: jump to the first chosen one
+  if(!P.includes(idx)){idx=P[0];lower=!isZh()&&settings.mode==='lower';loadLetter();}   // current one was dropped: jump to the first chosen one
 }
+// Switch between ABC and ㄅㄆㄇ: swap the writing lines, the table, and resume where that script left off.
+function applyScript(){
+  document.documentElement.dataset.script=settings.script;
+  svg.setAttribute('viewBox',isZh()?'0 -10 100 112':'0 0 100 112');
+  buildGrid();renderSel();
+  idx=idxBy[settings.script];lower=!isZh()&&settings.mode==='lower';
+  if(!pool().includes(idx))idx=pool()[0];
+}
+seg('scriptSeg','script',()=>{applyScript();loadLetter();});
 $('gridBtn').onclick=()=>{$('gridOverlay').hidden=false;};
 $('gridStart').onclick=closeGrid;
 $('gridOverlay').addEventListener('click',e=>{if(e.target===$('gridOverlay'))closeGrid();});
-renderSel();
 
-lower=settings.mode==='lower';
-if(!pool().includes(idx))idx=pool()[0];
+applyScript();
 loadLetter();
 })();
 </script>
