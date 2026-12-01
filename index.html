@@ -60,7 +60,7 @@ body{
 .seg.script button{font-size:20px;font-weight:900;padding:10px 18px;letter-spacing:1px}
 .bar.sub .btn,.bar.sub .seg button{font-size:15px;min-height:40px;min-width:40px;padding:6px 12px}
 .bar.sub .btn,.bar.sub .seg{box-shadow:none}
-#letterName{font-size:34px;font-weight:900;letter-spacing:2px;min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
+#letterName{cursor:pointer;font-size:34px;font-weight:900;letter-spacing:2px;min-width:92px;text-align:center;font-variant-numeric:tabular-nums}
 #strokeDots{display:flex;gap:6px;align-items:center}
 #strokeDots i{width:12px;height:12px;border-radius:50%;background:var(--guide);display:block}
 #strokeDots i.on{background:var(--accent)}
@@ -119,7 +119,7 @@ body{
       <button data-v="zh" aria-pressed="false">ㄅㄆㄇ</button>
     </div>
     <button class="btn" id="prevBtn" aria-label="上一個">◀</button>
-    <div id="letterName">A</div>
+    <div id="letterName" role="button" tabindex="0" title="再聽一次">A</div>
     <button class="btn" id="nextBtn" aria-label="下一個">▶</button>
     <div id="strokeDots" aria-label="筆畫進度"></div>
     <div class="grow"></div>
@@ -514,16 +514,45 @@ function tone(freq,dur,type,vol,when){
 }
 const sfx={ding(){tone(880,.15);tone(1320,.22,'sine',.18,.12);},boop(){tone(200,.14,'triangle',.08);},
   fanfare(){[523,659,784,1047].forEach((fq,i)=>tone(fq,.22,'sine',.2,i*.13));tone(1568,.5,'sine',.2,.55);}};
-function speak(ch){
-  if(!settings.sound||!('speechSynthesis' in window))return;
-  try{speechSynthesis.cancel();const zh=isZh();const u=new SpeechSynthesisUtterance(zh?ch:ch.toUpperCase());u.lang=zh?'zh-TW':'en-US';u.rate=.8;u.pitch=1.1;speechSynthesis.speak(u);}catch(e){}
+
+// ---------- Speech: say the letter / 注音 each time a new one appears (the device's own en-US / zh-TW voice) ----------
+// Browsers, iPad Safari above all, only let speech (and Web Audio) start from a real tap and stay silent until then.
+// So the first tap anywhere unlocks it by saying the one on screen; after that every new one speaks by itself,
+// including the automatic move to the next one after "太棒了".
+const TTS='speechSynthesis' in window;
+let voices=[], speechOn=false, utter=null, speakT=0;
+function loadVoices(){try{voices=speechSynthesis.getVoices()||[];}catch(e){}}
+if(TTS){loadVoices();try{speechSynthesis.addEventListener('voiceschanged',loadVoices);}catch(e){}}
+function pickVoice(lang){
+  const norm=v=>String(v||'').replace('_','-').toLowerCase(), L=norm(lang);
+  return voices.find(v=>norm(v.lang)===L)||voices.find(v=>norm(v.lang).slice(0,2)===L.slice(0,2))||null;
 }
+function speak(ch,now){
+  if(!settings.sound||!TTS||!speechOn)return;
+  const zh=isZh(), text=zh?ch:ch.toUpperCase(), lang=zh?'zh-TW':'en-US';   // the zh-TW voice reads a bare 注音 symbol as its name (ㄅ = 玻, ㄍ = 哥, ㄢ = 安)
+  const say=()=>{try{utter=new SpeechSynthesisUtterance(text);utter.lang=lang;const v=pickVoice(lang);if(v)utter.voice=v;
+    utter.rate=.8;utter.pitch=1.1;speechSynthesis.speak(utter);}catch(e){}};
+  clearTimeout(speakT);
+  try{
+    // Safari drops an utterance queued in the same tick as cancel(), so when cutting one off, speak a moment later.
+    if(!now&&(speechSynthesis.speaking||speechSynthesis.pending)){speechSynthesis.cancel();speakT=setTimeout(say,60);}
+    else say();
+  }catch(e){}
+}
+function unlock(){
+  ensureAudio();
+  if(speechOn||!TTS||!settings.sound)return;   // sound off: stay locked, the tap that turns it on will unlock
+  speechOn=true;speak(letterChar(),true);
+}
+// Bubble phase on purpose: a button's own handler runs first, so the first tap on ▶ says the new letter, not the old one.
+['pointerup','touchend','click','keydown'].forEach(t=>document.addEventListener(t,unlock));
 
 // ---------- Controls ----------
 $('prevBtn').onclick=()=>nextLetter(-1);
 $('nextBtn').onclick=()=>nextLetter(1);
 $('againBtn').onclick=()=>{ensureAudio();resetLetter();};
 $('demoBtn').onclick=()=>{ensureAudio();startDemo();};
+$('letterName').onclick=()=>speak(letterChar());   // tap the name to hear it again
 function seg(id,key,onChange){
   const el=$(id);
   el.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.v===String(settings[key])));
@@ -533,7 +562,8 @@ function seg(id,key,onChange){
 seg('modeSeg','mode',()=>{lower=settings.mode==='lower';loadLetter();});
 seg('speedSeg','speed');
 function toggleBtn(id,key,on,off){const b=$(id);const r=()=>{b.setAttribute('aria-pressed',String(settings[key]));b.textContent=settings[key]?on:off;};r();
-  b.onclick=()=>{settings[key]=!settings[key];save();r();if(key==='sound'&&settings[key])ensureAudio();};}
+  b.onclick=()=>{settings[key]=!settings[key];save();r();
+    if(key==='sound'){if(settings.sound){ensureAudio();speak(letterChar());}else{clearTimeout(speakT);try{speechSynthesis.cancel();}catch(e){}}}};}
 toggleBtn('shuffleBtn','shuffle','🔀','➡️');
 toggleBtn('soundBtn','sound','🔊','🔇');
 const grid=$('grid'); let gridBtns=[];
